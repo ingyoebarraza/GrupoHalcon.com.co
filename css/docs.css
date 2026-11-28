@@ -1,0 +1,29 @@
+/* ===== Políticas y manuales: lectura cómoda ===== */
+.docs-bar{position:fixed;top:var(--header);left:0;height:4px;width:0;background:linear-gradient(90deg,var(--gold),var(--sand));z-index:99;box-shadow:0 0 10px rgba(197,155,63,.7)}
+.dtabs{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1.6rem}
+.dtabs button{font:700 1.05rem var(--font-body);padding:.8rem 1.4rem;border-radius:999px;border:2px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer;transition:all .35s cubic-bezier(.22,1,.36,1)}
+.dtabs button:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(27,42,74,.18)}.dtabs button[aria-selected=true]{background:var(--navy);color:#fff;box-shadow:0 0 0 3px var(--gold)}
+.dtools{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:1.6rem}
+.dtools input{flex:1;min-width:220px;max-width:420px;padding:.75rem 1rem;border-radius:999px}.dtools .btn{padding:.65rem 1.1rem;font-size:.92rem}
+.dcount{color:var(--muted);font-size:.92rem}
+.docs-layout{display:grid;grid-template-columns:290px minmax(0,1fr);gap:2.6rem;align-items:start}
+.toc{position:sticky;top:calc(var(--header) + 16px);max-height:calc(100vh - var(--header) - 40px);overflow:auto;background:var(--sand-50);border-radius:var(--r);padding:1rem 0;border-left:4px solid var(--gold);font-size:.93rem}
+.toc a{display:block;padding:.38rem 1rem;color:var(--navy);text-decoration:none;border-left:3px solid transparent;margin-left:-3px;transition:background .25s,border-color .25s}
+.toc a:hover{background:#fff}.toc a.on{background:#fff;border-color:var(--navy);font-weight:700}.toc a.sub{padding-left:1.9rem;font-size:.86rem;color:var(--muted)}.toc a[hidden]{display:none}
+.dpanel{display:none}.dpanel.on{display:block}
+.dmeta{background:var(--sand-50);border-left:5px solid var(--gold);padding:1rem 1.2rem;border-radius:var(--r);margin-bottom:1.6rem;font-size:.97rem}
+.dbody{max-width:80ch}.dbody [id]{scroll-margin-top:calc(var(--header) + 24px)}
+.dbody h2{font-size:2rem;margin-top:2.6rem;padding-bottom:.4rem;border-bottom:3px solid var(--gold)}.dsec:first-of-type h2{margin-top:0}
+.dbody h3{font-size:1.45rem;margin-top:1.8rem}.dbody h4{font-size:1.2rem;margin-top:1.4rem;color:var(--gold);font-family:var(--font-body);font-weight:700}
+.dbody li{margin-bottom:.45rem}.dbody p{max-width:none}
+.tw{overflow-x:auto;margin:1.2rem 0;border-radius:var(--r);box-shadow:var(--shadow)}.dbody table{border-collapse:collapse;width:100%;font-size:.93rem;background:#fff}
+.dbody th{background:var(--navy);color:#fff;text-align:left;padding:.65rem .8rem}.dbody td{padding:.6rem .8rem;border-top:1px solid #e3e6ee;vertical-align:top}.dbody tr:nth-child(even) td{background:#faf8f2}
+details.pr{background:#fff;border:1px solid #dfe3ec;border-radius:var(--r);margin:.9rem 0;box-shadow:0 2px 8px rgba(27,42,74,.06);transition:box-shadow .3s}
+details.pr[open]{border-color:var(--gold);box-shadow:0 8px 26px rgba(27,42,74,.12)}
+details.pr summary{cursor:pointer;padding:1rem 1.2rem;font:600 1.3rem var(--font-title);color:var(--navy);list-style:none;display:flex;justify-content:space-between;gap:1rem}
+details.pr summary::after{content:"+";color:var(--gold);font-size:1.6rem;line-height:1;transition:transform .3s}details.pr[open] summary::after{transform:rotate(45deg)}
+details.pr summary::-webkit-details-marker{display:none}.pr-in{padding:0 1.3rem 1.2rem}
+.totop{position:fixed;left:18px;bottom:18px;z-index:140;width:46px;height:46px;border-radius:50%;border:0;background:var(--navy);color:var(--sand);font-size:1.3rem;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}.totop.show{opacity:1;pointer-events:auto}.totop:hover{transform:translateY(-3px);box-shadow:0 0 18px rgba(197,155,63,.7)}
+.nores{display:none;padding:1.2rem;background:#fff7e0;border-radius:var(--r)}
+@media(max-width:900px){.docs-layout{grid-template-columns:1fr}.toc{position:static;max-height:260px}}
+@media print{.site-header,.site-footer,.wa,.cookie,.dtabs,.dtools,.toc,.docs-bar,.totop,.page-head p{display:none!important}.docs-layout{display:block}.dpanel{display:none!important}.dpanel.on{display:block!important}details.pr{border:0;box-shadow:none}details.pr summary::after{content:""}.dbody{max-width:none}}
