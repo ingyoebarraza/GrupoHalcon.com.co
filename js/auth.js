@@ -47,7 +47,7 @@ const shake=f=>{f.classList.remove('shake');void f.offsetWidth;f.classList.add('
 const H={
  async login(f){const r=await api.signIn(f);return r.error?r:{go:'cuenta.html',msg:'¡Bienvenido de nuevo!'}},
  async registro(f){const r=await api.signUp(f);if(r.error)return r;return r.confirm?{msg:'Cuenta creada. Revise su correo para confirmarla.',clear:1}:{go:'cuenta.html',msg:'Cuenta creada con éxito.'}},
- async recuperar(f){const r=await api.reset(f.correo);return r.error?r:{msg:r.demo?'Modo demostración: no se envían correos reales.':'Si el correo existe, recibirá un enlace para restablecer su contraseña.',clear:1}},
+ async recuperar(f){const r=await api.reset(f.correo);return r.error?r:{msg:'Si el correo está registrado, recibirá instrucciones para restablecer su contraseña.',clear:1}},
  async clave(f){const r=await api.setPass(f.clave);return r.error?r:{msg:'Contraseña actualizada.',clear:1}}
 };
 $$('form[data-auth]').forEach(form=>{
@@ -61,8 +61,6 @@ $$('form[data-auth]').forEach(form=>{
   if(r.error){toast(r.error,'err');shake(form)}else{toast(r.msg,'ok');if(r.clear){form.reset();$$('.fld,.chk',form).forEach(w=>w.classList.remove('good','bad'));$$('input',form).forEach(i=>i.dataset.strength&&meter(i))}if(r.go)setTimeout(()=>location.href=r.go,900)}})});
 /* --- Frases rotativas del panel --- */
 const rot=$$('.rot span');if(rot.length){let k=0;rot[0].classList.add('on');setInterval(()=>{rot[k].classList.remove('on');k=(k+1)%rot.length;rot[k].classList.add('on')},3000)}
-/* --- Aviso de modo demostración --- */
-if(!live&&$('.auth-card'))$('.auth-card').insertAdjacentHTML('afterbegin','<div class="demo-note"><strong>Modo demostración:</strong> las cuentas se guardan solo en este navegador. Configure <code>js/auth-config.js</code> para activar cuentas reales.</div>');
 /* --- Enlace "Ingresar / Mi cuenta" en el menú (en todas las páginas) --- */
 function hint(){if(live){try{return Object.keys(localStorage).some(k=>/^sb-.*-auth-token$/.test(k))}catch(e){return false}}return !!LS.get('halcon_session')}
 const ul=$('.nav ul');if(ul&&!$('.nav-auth')){

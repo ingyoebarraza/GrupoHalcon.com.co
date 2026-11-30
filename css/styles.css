@@ -141,3 +141,48 @@ input:focus,select:focus,textarea:focus{border-color:var(--navy);outline:3px sol
 .lb button:hover{background:var(--gold);color:var(--navy);box-shadow:0 0 20px rgba(197,155,63,.7)}.lb .x{top:1rem;right:1rem}.lb .pv{left:1rem;top:50%}.lb .nx{right:1rem;top:50%}
 @media(max-width:640px){.lb{padding:3.5rem .6rem}.lb .pv,.lb .nx{top:auto;bottom:1rem}}
 @media(prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none}.slide.active .bg{animation:none}}
+
+
+/* ===== v3: Interactividad avanzada, pasarela dinámica y micro-interacciones ===== */
+.scroll-progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--gold),var(--sand),#fff);z-index:250;transition:width .1s linear;box-shadow:0 0 10px rgba(197,155,63,.8)}
+.hero-counter{position:absolute;right:5rem;bottom:1.15rem;z-index:5;color:var(--sand);font:700 .95rem var(--font-title);letter-spacing:.12em;background:rgba(10,18,36,.65);backdrop-filter:blur(6px);padding:.3rem .75rem;border-radius:20px;border:1px solid rgba(197,155,63,.45)}
+@media(max-width:640px){.hero-counter{display:none}}
+
+/* Pasarela dinámica de servicios (reemplaza el texto estático "Ocho líneas...") */
+.services-ticker-wrap{display:flex;align-items:center;gap:.9rem;flex-wrap:wrap;margin:.4rem 0 1.8rem;padding:.75rem 1.15rem;background:rgba(27,42,74,.06);border-left:4px solid var(--gold);border-radius:var(--r)}
+.page-head .services-ticker-wrap{background:rgba(255,255,255,.08);border-left:4px solid var(--gold);margin-top:.9rem;margin-bottom:0;max-width:640px}
+.ticker-badge{display:inline-flex;align-items:center;gap:.45rem;font:700 .8rem var(--font-body);text-transform:uppercase;letter-spacing:.08em;color:var(--navy);background:var(--gold);padding:.25rem .65rem;border-radius:4px;flex:none}
+.ticker-dot{width:7px;height:7px;border-radius:50%;background:var(--navy);animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.25}}
+.service-runway{position:relative;flex:1;min-width:240px;min-height:1.75em;overflow:hidden;display:flex;align-items:center}
+.runway-item{display:inline-block;font:700 1.25rem var(--font-title);letter-spacing:.02em;color:var(--navy);transition:opacity .45s var(--ease),transform .45s var(--ease)}
+.page-head .runway-item{color:var(--sand);font-size:1.35rem}
+.runway-item.out{opacity:0;transform:translateY(-14px)}
+.runway-item.in{opacity:1;transform:translateY(0)}
+
+/* Cinta continua / marquee interactiva de líneas de servicio */
+.marquee-strip{overflow:hidden;background:var(--navy-700);border-top:1px solid rgba(197,155,63,.3);border-bottom:1px solid rgba(197,155,63,.3);padding:.75rem 0;margin-bottom:2rem;border-radius:var(--r);position:relative}
+.marquee-track{display:flex;width:max-content;gap:2.2rem;animation:marqueeScroll 28s linear infinite}
+.marquee-strip:hover .marquee-track{animation-play-state:paused}
+.marquee-tag{display:inline-flex;align-items:center;gap:.55rem;color:#e9edf6;font:600 .95rem var(--font-body);white-space:nowrap;text-decoration:none;padding:.25rem .7rem;border-radius:20px;border:1px solid rgba(229,195,132,.25);transition:background .3s,color .3s,border-color .3s}
+.marquee-tag:hover{background:var(--gold);color:var(--navy);border-color:var(--gold)}
+.marquee-tag::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--gold)}
+.marquee-tag:hover::before{background:var(--navy)}
+@keyframes marqueeScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* Filtros interactivos de servicios */
+.filter-bar{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1.6rem}
+.filter-btn{background:#fff;color:var(--navy);border:1.5px solid #cfd6e6;padding:.45rem .95rem;border-radius:20px;font:600 .9rem var(--font-body);cursor:pointer;transition:all .3s var(--ease)}
+.filter-btn:hover,.filter-btn.active{background:var(--navy);color:var(--sand);border-color:var(--navy);box-shadow:0 6px 16px rgba(27,42,74,.18)}
+.card.hidden-card{display:none}
+
+/* Efecto Spotlight & 3D Tilt sutil en tarjetas */
+.card{transform-style:preserve-3d;will-change:transform}
+.card::before{content:"";position:absolute;inset:0;border-radius:var(--r);background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),rgba(197,155,63,.13),transparent 60%);opacity:0;transition:opacity .4s;pointer-events:none}
+.card:hover::before{opacity:1}
+
+/* Redes sociales en footer con iconos SVG */
+.social-links{display:flex;flex-direction:column;gap:.65rem}
+.social-links a{display:inline-flex;align-items:center;gap:.65rem;padding:.45rem .8rem;border-radius:var(--r);background:rgba(255,255,255,.06);border:1px solid rgba(229,195,132,.22);width:fit-content;transition:all .35s var(--ease)}
+.social-links a:hover{background:var(--gold);color:var(--navy);border-color:var(--gold);transform:translateX(4px)}
+.social-links svg{width:18px;height:18px;fill:currentColor;flex:none}

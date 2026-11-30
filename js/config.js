@@ -4,6 +4,20 @@ window.HALCON = {
   whatsappMsg: "Hola, quiero información sobre los servicios de Grupo Halcón.",
   // Para recibir formularios: pegue aquí su endpoint (Formspree, Getform, Make, etc.). Si está vacío se abre el correo del usuario.
   formEndpoint: "",
+  social: {
+    facebook: "https://web.facebook.com/grupohalconsas",
+    linkedin: "https://www.linkedin.com/company/grupo-halcon-sas"
+  },
+  serviceLines: [
+    "Maquinaria y equipos",
+    "Talento humano",
+    "Insumos y servicios agrícolas",
+    "Obras civiles e infraestructura",
+    "Ornamentación y estructuras metálicas",
+    "Transporte de carga y logística",
+    "Equipos y servicios 4x4",
+    "Servicio de microbús"
+  ],
   emails: { contacto: "contacto@grupohalcon.com.co", pqrs: "pqrs@grupohalcon.com.co", rrhh: "talentohumano@grupohalcon.com.co" },
   /* Carrusel: reemplace las rutas `img` por sus fotos reales. Con img:null se muestra un marcador. */
   slides: [

@@ -74,3 +74,120 @@ $$('form[data-form]').forEach(f=>{
 const ck=$('.cookie');let seen=false;try{seen=!!localStorage.getItem('halcon-cookies')}catch(e){}
 if(ck&&!seen){ck.classList.add('show');$('button',ck).onclick=()=>{try{localStorage.setItem('halcon-cookies','1')}catch(e){}ck.classList.remove('show')}}
 })();
+
+/* ===== v3: Pasarela aleatoria de servicios, barra de progreso, tilt interactivo y filtros ===== */
+(function(){
+  const C=window.HALCON||{}, $=(s,e=document)=>e.querySelector(s), $$=(s,e=document)=>[...e.querySelectorAll(s)];
+
+  /* Barra de progreso de lectura */
+  const bar=document.createElement('div');
+  bar.className='scroll-progress';
+  bar.setAttribute('aria-hidden','true');
+  document.body.appendChild(bar);
+  const updateBar=()=>{
+    const h=document.documentElement.scrollHeight-innerHeight;
+    bar.style.width=(h>0?(scrollY/h)*100:0)+'%';
+  };
+  addEventListener('scroll',updateBar,{passive:true});
+  updateBar();
+
+  /* Contador en Hero + Swipe táctil */
+  const hero=$('#hero');
+  if(hero&&C.slides&&C.slides.length){
+    const counter=document.createElement('div');
+    counter.className='hero-counter';
+    counter.setAttribute('aria-hidden','true');
+    hero.appendChild(counter);
+    const syncCounter=()=>{
+      const idx=[...hero.querySelectorAll('.slide')].findIndex(s=>s.classList.contains('active'));
+      if(idx>=0) counter.textContent=`${String(idx+1).padStart(2,'0')} / ${String(C.slides.length).padStart(2,'0')}`;
+    };
+    const obs=new MutationObserver(syncCounter);
+    hero.querySelectorAll('.slide').forEach(s=>obs.observe(s,{attributes:true,attributeFilter:['class']}));
+    syncCounter();
+
+    let startX=0;
+    hero.addEventListener('touchstart',e=>{startX=e.touches[0].clientX},{passive:true});
+    hero.addEventListener('touchend',e=>{
+      const dx=e.changedTouches[0].clientX-startX;
+      if(Math.abs(dx)>45){
+        const btn=hero.querySelector(dx<0?'.next':'.prev');
+        btn&&btn.click();
+      }
+    },{passive:true});
+  }
+
+  /* Pasarela dinámica y aleatoria de nombres de líneas de servicio */
+  const lines=C.serviceLines||[
+    "Maquinaria y equipos",
+    "Talento humano",
+    "Insumos y servicios agrícolas",
+    "Obras civiles e infraestructura",
+    "Ornamentación y estructuras metálicas",
+    "Transporte de carga y logística",
+    "Equipos y servicios 4x4",
+    "Servicio de microbús"
+  ];
+  $$('.service-runway').forEach(el=>{
+    let pool=[...lines].sort(()=>Math.random()-.5);
+    let idx=0;
+    const span=document.createElement('span');
+    span.className='runway-item in';
+    span.textContent=pool[0];
+    el.innerHTML='';
+    el.appendChild(span);
+
+    if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+      setInterval(()=>{
+        span.classList.remove('in');
+        span.classList.add('out');
+        setTimeout(()=>{
+          idx++;
+          if(idx>=pool.length){
+            const last=pool[pool.length-1];
+            pool=[...lines].sort(()=>Math.random()-.5);
+            if(pool[0]===last&&pool.length>1){[pool[0],pool[1]]=[pool[1],pool[0]];}
+            idx=0;
+          }
+          span.textContent=pool[idx];
+          span.classList.remove('out');
+          span.classList.add('in');
+        },360);
+      },2400);
+    }
+  });
+
+  /* Filtros interactivos de servicios */
+  const filterBtns=$$('.filter-btn');
+  if(filterBtns.length){
+    filterBtns.forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        filterBtns.forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        const cat=btn.dataset.filter;
+        $$('#services-grid .card').forEach(card=>{
+          const show=cat==='all'||card.dataset.cat===cat;
+          card.classList.toggle('hidden-card',!show);
+        });
+      });
+    });
+  }
+
+  /* Efecto Spotlight y Tilt 3D interactivo en tarjetas (solo dispositivos con puntero fino) */
+  if(matchMedia('(pointer:fine)').matches && !matchMedia('(prefers-reduced-motion:reduce)').matches){
+    $$('.card').forEach(card=>{
+      card.addEventListener('mousemove',e=>{
+        const r=card.getBoundingClientRect();
+        const x=e.clientX-r.left, y=e.clientY-r.top;
+        card.style.setProperty('--mx',x+'px');
+        card.style.setProperty('--my',y+'px');
+        const rx=((y/r.height)-.5)*-5;
+        const ry=((x/r.width)-.5)*5;
+        card.style.transform=`perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-6px)`;
+      });
+      card.addEventListener('mouseleave',()=>{
+        card.style.transform='';
+      });
+    });
+  }
+})();
