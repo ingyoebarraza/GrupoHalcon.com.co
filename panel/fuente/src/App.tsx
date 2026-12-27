@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, X } from 'lucide-react';
 import type {
   AppSection,
   CandidateRecord,
   EquipmentRecord,
   MaintenanceRecord,
+  OperationalAlert,
   PreoperationalRecord,
   TrainingRecord,
 } from './types/operations';
@@ -14,10 +15,9 @@ import {
 } from './utils/exportUtils';
 import {
   buildMaintenanceFromPreoperational,
-  collectOperationalAlerts,
   syncEquipmentFromPreoperational,
 } from './utils/operationsLogic';
-import { logout } from './utils/server';
+import { fetchAlerts, logout } from './utils/server';
 import { getEmptyDataset } from './utils/storage';
 import { useServerDataset } from './utils/useServerDataset';
 import { AppShell } from './components/AppShell';
@@ -30,11 +30,16 @@ import { CapacitacionesView } from './components/sheets/CapacitacionesView';
 import { CandidatosView } from './components/sheets/CandidatosView';
 import { PreoperacionalesView } from './components/sheets/PreoperacionalesView';
 import { IntegracionView } from './components/IntegracionView';
+import { AlertasView } from './components/gestion/AlertasView';
+import { ModuloView } from './components/gestion/ModuloView';
+import { ReportesView } from './components/gestion/ReportesView';
+import { ClaveView, UsuariosView } from './components/gestion/UsuariosView';
 
 export default function App() {
   const server = useServerDataset();
   const { dataset, update: updateDataset } = server;
-  const [activeSection, setActiveSection] = useState<AppSection>('resumen');
+  const [chosenSection, setActiveSection] = useState<AppSection | null>(null);
+  const [alerts, setAlerts] = useState<OperationalAlert[]>([]);
   const [toast, setToast] = useState<string | null>(null);
 
   const [quickPreopSignal, setQuickPreopSignal] = useState(0);
@@ -48,9 +53,18 @@ export default function App() {
 
   const notify = (message: string) => setToast(message);
 
-  const alerts = useMemo(() => collectOperationalAlerts(dataset), [dataset]);
+  const refreshAlerts = useCallback(() => {
+    // Si falla, se conservan las alertas anteriores hasta el próximo cambio.
+    fetchAlerts().then(setAlerts, () => undefined);
+  }, []);
 
-  if (!server.loaded) {
+  const { loaded, status } = server;
+  useEffect(() => {
+    if (loaded && status === 'guardado') refreshAlerts();
+  }, [loaded, status, refreshAlerts]);
+
+  const session = server.session;
+  if (!loaded || !session) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 p-6 text-center text-sm text-slate-700">
         <p role="status">{server.error ? server.error.message : 'Cargando el panel...'}</p>
@@ -67,9 +81,15 @@ export default function App() {
     );
   }
 
+  const isOperator = session.rol === 'operador';
+  const canSee = (section: AppSection) => session.secciones.includes(section);
+  const home = (['resumen', 'alertas', 'preoperacionales'] as const).find(canSee) ?? 'clave';
+  const activeSection = chosenSection ?? home;
+  const activeModule = session.modulos.find((m) => `m:${m.clave}` === activeSection);
+
   const handleLogout = async () => {
     try {
-      await logout(server.csrf.current);
+      await logout();
     } catch {
       notify('No se pudo cerrar la sesión. Intente de nuevo.');
       return;
@@ -197,7 +217,7 @@ export default function App() {
       ...prev,
       maintenance: [newOrder, ...prev.maintenance],
     }));
-    setActiveSection('mantenimiento');
+    if (!isOperator) setActiveSection('mantenimiento');
     notify(`Orden ${newOrder.idRegistro} creada en Hoja 2 desde ${inspection.idEquipoCodigo}.`);
   };
 
@@ -205,20 +225,17 @@ export default function App() {
     <AppShell
       activeSection={activeSection}
       onSelectSection={setActiveSection}
-      userEmail={server.email}
+      session={session}
       saveStatus={server.status}
       onLogout={() => void handleLogout()}
-      onExportXlsx={() => {
-        exportFullWorkbookXlsx(dataset);
-        notify('Archivo Excel (.xlsx) con las 5 hojas descargado.');
-      }}
-      counts={{
-        flota: dataset.equipment.length,
-        mantenimiento: dataset.maintenance.length,
-        capacitaciones: dataset.trainings.length,
-        candidatos: dataset.candidates.length,
-        preoperacionales: dataset.preoperationals.length,
-      }}
+      onExportXlsx={
+        canSee('integracion')
+          ? () => {
+              exportFullWorkbookXlsx(dataset);
+              notify('Archivo Excel (.xlsx) con las 5 hojas descargado.');
+            }
+          : undefined
+      }
       alertCount={alerts.length}
     >
       {server.status === 'error' && server.error && (
@@ -229,17 +246,21 @@ export default function App() {
           onReload={() => void server.reload()}
         />
       )}
-      <OldDataBanner
-        serverDataset={dataset}
-        onUse={(old) => {
-          updateDataset(() => old);
-          notify('Datos enviados al servidor.');
-        }}
-      />
+      {canSee('integracion') && (
+        <OldDataBanner
+          serverDataset={dataset}
+          onUse={(old) => {
+            updateDataset(() => old);
+            notify('Datos enviados al servidor.');
+          }}
+        />
+      )}
 
       {activeSection === 'resumen' && (
         <ResumenView
           dataset={dataset}
+          alerts={alerts}
+          canSee={canSee}
           onNavigate={setActiveSection}
           onQuickNewPreop={() => {
             setActiveSection('preoperacionales');
@@ -300,6 +321,7 @@ export default function App() {
           onCreateMaintenanceOrder={handleCreateMaintenanceFromPreop}
           onExportCsv={() => exportSheetCsv('preoperacionales', dataset)}
           openCreateSignal={quickPreopSignal}
+          onlyCreate={isOperator}
         />
       )}
 
@@ -311,6 +333,24 @@ export default function App() {
           onNotify={notify}
         />
       )}
+
+      {activeSection === 'alertas' && (
+        <AlertasView alerts={alerts} diasAviso={session.diasAviso} onNavigate={setActiveSection} />
+      )}
+
+      {activeModule && (
+        <ModuloView
+          key={activeModule.clave}
+          modulo={activeModule}
+          diasAviso={session.diasAviso}
+          onChanged={refreshAlerts}
+          onNotify={notify}
+        />
+      )}
+
+      {activeSection === 'reportes' && <ReportesView />}
+      {activeSection === 'usuarios' && <UsuariosView roles={session.roles} onNotify={notify} />}
+      {activeSection === 'clave' && <ClaveView onNotify={notify} />}
 
       {toast && (
         <div

@@ -63,9 +63,13 @@ export function IntegracionView({
           <div className="flex items-center gap-2">
             <Database className="h-4 w-4 text-slate-700" />
             <h2 className="font-display text-2xl font-bold text-slate-900">
-              Exportación Excel y respaldo de las 5 hojas
+              Exportación y respaldo de las 5 hojas operativas
             </h2>
           </div>
+          <p className="mt-1 text-xs text-slate-600">
+            Incluye flota, mantenimiento, capacitaciones, candidatos y preoperacionales. Empleados, nómina, ventas y
+            los demás módulos se respaldan con toda la base de datos desde phpMyAdmin, en Exportar.
+          </p>
           <p className="mt-1 text-xs text-slate-600 tabular-nums">
             Datos almacenados actualmente: {dataset.equipment.length} equipos ·{' '}
             {dataset.maintenance.length} mantenimientos/GPS ·{' '}

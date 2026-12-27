@@ -4,3 +4,6 @@ servidor/halcon_privado/datos/
 servidor/halcon_privado/sesiones/
 servidor/halcon_privado/instalar.txt
 *.zip
+servidor/halcon_privado/archivos/
+servidor/halcon_privado/config.php
+pruebas/__pycache__/

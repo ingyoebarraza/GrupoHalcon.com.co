@@ -5,7 +5,12 @@ export type AppSection =
   | 'capacitaciones'
   | 'candidatos'
   | 'preoperacionales'
-  | 'integracion';
+  | 'integracion'
+  | 'alertas'
+  | 'reportes'
+  | 'usuarios'
+  | 'clave'
+  | `m:${string}`;
 
 export type OwnershipType = 'Propio' | 'Arrendado' | 'Tercero';
 export type EquipmentOperationalStatus =

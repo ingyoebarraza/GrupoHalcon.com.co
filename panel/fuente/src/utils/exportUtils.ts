@@ -156,7 +156,9 @@ export function exportFullWorkbookXlsx(dataset: OperationsDataset): void {
 }
 
 function escapeCsvCell(value: string | number): string {
-  const str = String(value ?? '');
+  let str = String(value ?? '');
+  // Excel ejecuta como fórmula el texto que empieza así.
+  if (typeof value === 'string' && /^[=+@\t]|^-(?!\d)/.test(str)) str = `'${str}`;
   if (str.includes('"') || str.includes(',') || str.includes('\n') || str.includes(';')) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -195,10 +197,11 @@ export function exportSheetCsv(
   if (rows.length === 0) return;
 
   const headers = Object.keys(rows[0]);
-  const lines = [
-    headers.map(escapeCsvCell).join(','),
-    ...rows.map((row) => headers.map((h) => escapeCsvCell(row[h])).join(',')),
-  ];
+  downloadCsv(name, headers, rows.map((row) => headers.map((h) => row[h])));
+}
+
+export function downloadCsv(name: string, headers: string[], rows: Array<Array<string | number>>): void {
+  const lines = [headers, ...rows].map((row) => row.map(escapeCsvCell).join(','));
   // UTF-8 BOM ensures Excel reads Spanish characters accurately
   triggerFileDownload(
     `\uFEFF${lines.join('\r\n')}`,
