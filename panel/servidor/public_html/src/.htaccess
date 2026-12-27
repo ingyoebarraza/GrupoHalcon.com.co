@@ -1,0 +1,9 @@
+# Aquí quedó publicado el código de una versión anterior, con datos personales.
+# Esto lo cierra mientras se borra la carpeta: puede eliminar src/ completa.
+<IfModule mod_authz_core.c>
+Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+Order allow,deny
+Deny from all
+</IfModule>

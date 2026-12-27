@@ -1,0 +1,6 @@
+fuente/node_modules/
+servidor/halcon_privado/app/
+servidor/halcon_privado/datos/
+servidor/halcon_privado/sesiones/
+servidor/halcon_privado/instalar.txt
+*.zip

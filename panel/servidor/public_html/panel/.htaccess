@@ -1,0 +1,12 @@
+# Todo lo que se pida bajo /panel/ pasa por index.php, que exige la sesión.
+Options -Indexes
+DirectoryIndex index.php
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule ^index\.php$ - [L]
+RewriteRule ^ index.php [L]
+</IfModule>
+<IfModule !mod_rewrite.c>
+# Sin mod_rewrite el panel no puede funcionar: mejor cerrado que abierto.
+Require all denied
+</IfModule>
