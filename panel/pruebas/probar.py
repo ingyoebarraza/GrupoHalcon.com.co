@@ -9,7 +9,8 @@ Uso: python3 panel/pruebas/probar.py [--dejar-abierto]
 import json, os, re, secrets, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 
-SERVIDOR = Path(__file__).resolve().parent.parent / "servidor"
+# Se puede probar un paquete ya extraído: PAQUETE=/ruta python3 probar.py
+SERVIDOR = Path(os.environ.get("PAQUETE") or Path(__file__).resolve().parent.parent / "servidor")
 PUERTO, PUERTO_HTTP = 18443, 18080
 URL = f"https://localhost:{PUERTO}/panel/"
 MODULOS = "/usr/lib/apache2/modules"
@@ -70,6 +71,7 @@ def preparar(tmp):
            f"<VirtualHost *:{PUERTO}>\nSSLEngine on\nSSLCertificateFile {tmp}/c.pem\nSSLCertificateKeyFile {tmp}/k.pem\n</VirtualHost>"]))
     # Restos de la versión anterior, que no deben ganarle a index.php.
     (casa / "public_html/panel/index.html").write_text("PANEL-VIEJO")
+    (casa / "public_html/src/App.tsx").write_text("CODIGO-VIEJO")
     if raiz:
         subprocess.run(["chown", "-R", "www-data", casa], check=True)
     os.chmod(tmp, 0o755)
@@ -122,6 +124,12 @@ def probar(tmp, casa, priv):
         est, _, txt = visita.pedir(r)
         ok(f"ruta con trampa {r}", est != 200 and "password" not in txt, est)
     ok("la instalación está cerrada sin instalar.txt", visita.pedir("instalar")[0] == 303)
+    ok("el código viejo de src/ queda cerrado", visita.pedir(url=f"https://localhost:{PUERTO}/src/App.tsx")[0] == 403)
+    if (casa / "public_html/index.html").exists():
+        for pag in [casa / "public_html/index.html", *(casa / "public_html/pages").glob("*.html")]:
+            est, _, txt = visita.pedir(url=f"https://localhost:{PUERTO}/{pag.relative_to(casa / 'public_html')}")
+            ok(f"{pag.name} lleva a /panel/", est == 200 and 'href="/panel/"' in txt, est)
+        ok("el sitio no publica el hash", "passwordHash" not in visita.pedir(url=f"https://localhost:{PUERTO}/js/auth-config.js")[2])
     est, cab, _ = visita.pedir(url=f"http://localhost:{PUERTO_HTTP}/panel/")
     ok("sin HTTPS redirige a HTTPS", est == 302 and "https://" in cab, cab)
 
