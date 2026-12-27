@@ -18,7 +18,7 @@ window.HALCON = {
     "Equipos y servicios 4x4",
     "Servicio de microbús"
   ],
-  emails: { contacto: "contacto@grupohalcon.com.co", pqrs: "pqrs@grupohalcon.com.co", rrhh: "talentohumano@grupohalcon.com.co" },
+  emails: { contacto: "contacto@grupohalcon.com.co", pqrsf: "pqrsf@grupohalcon.com.co", rrhh: "talentohumano@grupohalcon.com.co" },
   /* Carrusel: reemplace las rutas `img` por sus fotos reales. Con img:null se muestra un marcador. */
   slides: [
     { img:"img/hero/equipo-operativo.jpg", title:"Soluciones integrales para su operación", text:"Maquinaria, talento humano, obras, agro y transporte con un solo aliado.", cta:"Conozca nuestros servicios", href:"pages/servicios.html" },
