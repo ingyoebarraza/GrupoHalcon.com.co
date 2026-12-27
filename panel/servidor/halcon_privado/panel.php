@@ -1,13 +1,14 @@
 <?php
-// Panel de Grupo Halcón: ingreso, sesión, archivos y datos.
-// Compatible con PHP 7.4 o superior. No usa base de datos.
+// Panel de Grupo Halcón: ingreso, sesión y entrega de la aplicación.
+// Compatible con PHP 7.4 o superior y MariaDB 10.4 o MySQL 8 en adelante.
 declare(strict_types=1);
 
-const PRIVADO = __DIR__;
+require __DIR__ . '/base.php';
+require __DIR__ . '/alertas.php';
+require __DIR__ . '/datos.php';
+
 const DIR_DATOS = PRIVADO . '/datos';
 const DIR_SESIONES = PRIVADO . '/sesiones';
-const ARCHIVO_USUARIOS = DIR_DATOS . '/usuarios.json';
-const ARCHIVO_OPERACIONES = DIR_DATOS . '/operaciones.json';
 const ARCHIVO_INTENTOS = DIR_DATOS . '/intentos.json';
 const ARCHIVO_INSTALAR = PRIVADO . '/instalar.txt';
 
@@ -15,9 +16,6 @@ const SESION_INACTIVA = 2 * 3600;   // Se cierra tras 2 horas sin uso.
 const SESION_MAXIMA = 12 * 3600;    // Se cierra siempre a las 12 horas.
 const MAX_INTENTOS = 5;             // Por dirección IP...
 const VENTANA_INTENTOS = 15 * 60;   // ...cada 15 minutos.
-const MAX_BYTES_DATOS = 8 * 1024 * 1024;
-const MAX_RESPALDOS = 60;
-const HOJAS = ['equipment', 'maintenance', 'trainings', 'candidates', 'preoperationals'];
 
 // ---------- Utilidades ----------
 
@@ -148,15 +146,16 @@ function iniciar_sesion_php(string $base, bool $https): void
     }
 }
 
-/** Correo de quien ingresó, o null si la sesión no existe, venció o cambió la clave. */
-function usuario_actual(): ?string
+/** Quien ingresó, o null si la sesión no existe, venció, cambió la clave o perdió el acceso. */
+function usuario_actual(): ?array
 {
     if (empty($_SESSION['correo'])) {
         return null;
     }
     $ahora = time();
-    $usuario = leer_json(ARCHIVO_USUARIOS, [])[$_SESSION['correo']] ?? null;
+    $usuario = buscar_usuario($_SESSION['correo']);
     if ($usuario === null
+        || !$usuario['activo']
         || !hash_equals($usuario['sello'], $_SESSION['sello'])
         || $ahora - $_SESSION['ultimo'] > SESION_INACTIVA
         || $ahora - $_SESSION['inicio'] > SESION_MAXIMA) {
@@ -164,7 +163,7 @@ function usuario_actual(): ?string
         return null;
     }
     $_SESSION['ultimo'] = $ahora;
-    return $_SESSION['correo'];
+    return $usuario;
 }
 
 function csrf_valido($valor): bool
@@ -214,7 +213,7 @@ function pagina_ingreso(string $base, string $error = '', string $correo = ''): 
         . '<label for="correo">Correo electrónico</label><input id="correo" name="correo" type="email" autocomplete="username" required value="' . h($correo) . '">'
         . '<label for="clave">Contraseña</label><input id="clave" name="clave" type="password" autocomplete="current-password" required>'
         . '<button type="submit">Ingresar</button></form>'
-        . '<p class="pie">¿Olvidó su contraseña? Pida una nueva a quien administra el hosting. <a href="/">Volver al sitio</a></p>');
+        . '<p class="pie">¿Olvidó su contraseña? Pida una nueva a quien administra el panel. <a href="/">Volver al sitio</a></p>');
 }
 
 function pagina_instalar(string $base, string $error = '', string $correo = ''): void
@@ -244,11 +243,11 @@ function atender_ingreso(string $base): void
         pagina_ingreso($base, 'Demasiados intentos. Espere 15 minutos.', $correo);
         return;
     }
-    $usuario = leer_json(ARCHIVO_USUARIOS, [])[$correo] ?? null;
+    $usuario = buscar_usuario($correo);
     // Si el correo no existe se comprueba igual contra un hash falso, para que
     // el tiempo de respuesta no revele qué correos tienen acceso.
     $hash = $usuario['hash'] ?? password_hash(bin2hex(random_bytes(8)), PASSWORD_BCRYPT, ['cost' => 12]);
-    if (!password_verify($clave, $hash) || $usuario === null) {
+    if (!password_verify($clave, $hash) || $usuario === null || !$usuario['activo']) {
         http_response_code(401);
         pagina_ingreso($base, 'Correo o contraseña incorrectos.', $correo);
         return;
@@ -286,7 +285,7 @@ function atender_instalacion(string $base, string $metodo): void
         $error = 'El código de instalar.txt debe tener al menos 12 caracteres.';
     } elseif (!is_string($_POST['codigo'] ?? null) || !hash_equals($codigo, trim($_POST['codigo']))) {
         $error = 'El código no coincide con el de instalar.txt.';
-    } elseif (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
+    } elseif (!filter_var($correo, FILTER_VALIDATE_EMAIL) || strlen($correo) > 190) {
         $error = 'Escriba un correo válido.';
     } elseif (strlen($clave) < 12 || strlen($clave) > 72) {
         $error = 'La contraseña debe tener entre 12 y 72 caracteres.';
@@ -305,9 +304,15 @@ function atender_instalacion(string $base, string $metodo): void
         if (!@unlink(ARCHIVO_INSTALAR)) {
             return false;
         }
-        $usuarios = leer_json(ARCHIVO_USUARIOS, []);
-        $usuarios[$correo] = ['hash' => $hash, 'sello' => $sello, 'creado' => date('c')];
-        escribir_archivo(ARCHIVO_USUARIOS, json_encode($usuarios, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        $acceso = ['hash' => $hash, 'sello' => $sello, 'rol' => 'administrador', 'activo' => 1];
+        $usuario = buscar_usuario($correo);
+        if ($usuario !== null) {
+            $id = $usuario['id'];
+            actualizar('usuarios', $acceso, 'id', $id);
+        } else {
+            $id = insertar('usuarios', $acceso + ['correo' => $correo, 'nombre' => $correo]);
+        }
+        anotar($correo, 'instalar', 'usuarios', $id);
         return true;
     });
     if (!$creado) {
@@ -318,112 +323,6 @@ function atender_instalacion(string $base, string $metodo): void
     olvidar_intentos('instalar');
     abrir_sesion($correo, $sello);
     redirigir($base);
-}
-
-// ---------- Datos ----------
-
-/** Decodifica sin perder la diferencia entre {} y []. Devuelve null si no es válido. */
-function validar_operaciones(string $cuerpo): ?stdClass
-{
-    $envio = json_decode($cuerpo, false, 32);
-    if (!$envio instanceof stdClass || !is_int($envio->revision ?? null) || !(($envio->dataset ?? null) instanceof stdClass)) {
-        return null;
-    }
-    foreach (HOJAS as $hoja) {
-        if (!is_array($envio->dataset->$hoja ?? null)) {
-            return null;
-        }
-        foreach ($envio->dataset->$hoja as $fila) {
-            if (!$fila instanceof stdClass || !is_string($fila->id ?? null)) {
-                return null;
-            }
-        }
-    }
-    return $envio;
-}
-
-function leer_operaciones(): stdClass
-{
-    if (!file_exists(ARCHIVO_OPERACIONES)) {
-        return (object) ['revision' => 0, 'dataset' => null];
-    }
-    $guardado = json_decode((string) file_get_contents(ARCHIVO_OPERACIONES), false);
-    if (!$guardado instanceof stdClass || !is_int($guardado->revision ?? null)) {
-        throw new RuntimeException('Archivo dañado: operaciones.json');
-    }
-    return $guardado;
-}
-
-/** Guarda una copia de lo anterior, como máximo una por hora. */
-function respaldar_operaciones(): void
-{
-    if (!file_exists(ARCHIVO_OPERACIONES)) {
-        return;
-    }
-    $dir = DIR_DATOS . '/respaldos';
-    $copia = $dir . '/operaciones-' . date('Y-m-d-H') . '.json';
-    if (file_exists($copia)) {
-        return;
-    }
-    if (!copy(ARCHIVO_OPERACIONES, $copia)) {
-        throw new RuntimeException('No se pudo crear el respaldo');
-    }
-    chmod($copia, 0600);
-    $copias = glob($dir . '/operaciones-*.json') ?: [];
-    sort($copias);
-    foreach (array_slice($copias, 0, max(0, count($copias) - MAX_RESPALDOS)) as $vieja) {
-        unlink($vieja);
-    }
-}
-
-function atender_datos(string $metodo, string $correo): void
-{
-    if ($metodo === 'GET') {
-        $actual = leer_operaciones();
-        responder_json(200, ['correo' => $correo, 'csrf' => $_SESSION['csrf'], 'revision' => $actual->revision, 'dataset' => $actual->dataset]);
-        return;
-    }
-    if ($metodo !== 'PUT') {
-        header('Allow: GET, PUT');
-        responder_json(405, ['error' => 'Método no permitido.']);
-        return;
-    }
-    if (!csrf_valido($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
-        responder_json(403, ['error' => 'Solicitud no autorizada.']);
-        return;
-    }
-    $cuerpo = (string) file_get_contents('php://input', false, null, 0, MAX_BYTES_DATOS + 1);
-    if (strlen($cuerpo) > MAX_BYTES_DATOS) {
-        responder_json(413, ['error' => 'Los datos superan el tamaño permitido.']);
-        return;
-    }
-    $envio = validar_operaciones($cuerpo);
-    if ($envio === null) {
-        responder_json(422, ['error' => 'Los datos no tienen el formato esperado.']);
-        return;
-    }
-    $revision = con_candado('operaciones', function () use ($envio, $correo): ?int {
-        $actual = leer_operaciones();
-        if ($actual->revision !== $envio->revision) {
-            return null;
-        }
-        respaldar_operaciones();
-        $nueva = $actual->revision + 1;
-        $json = json_encode(
-            ['revision' => $nueva, 'guardadoPor' => $correo, 'guardadoEl' => date('c'), 'dataset' => $envio->dataset],
-            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION
-        );
-        if ($json === false) {
-            throw new RuntimeException('No se pudieron preparar los datos');
-        }
-        escribir_archivo(ARCHIVO_OPERACIONES, $json);
-        return $nueva;
-    });
-    if ($revision === null) {
-        responder_json(409, ['error' => 'Otra persona guardó cambios antes. Recargue el panel.']);
-        return;
-    }
-    responder_json(200, ['revision' => $revision]);
 }
 
 // ---------- Archivos de la aplicación ----------
@@ -479,7 +378,7 @@ function atender(): void
     if ($raizWeb !== false && strpos(PRIVADO . '/', rtrim($raizWeb, '/') . '/') === 0) {
         throw new RuntimeException('halcon_privado está dentro de la carpeta pública; muévala fuera de public_html');
     }
-    foreach ([DIR_DATOS, DIR_DATOS . '/respaldos', DIR_SESIONES] as $dir) {
+    foreach ([DIR_DATOS, DIR_ARCHIVOS, DIR_SESIONES] as $dir) {
         if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) {
             throw new RuntimeException('No se pudo crear ' . $dir);
         }
@@ -497,6 +396,7 @@ function atender(): void
         return;
     }
 
+    consultar('SELECT 1 FROM usuarios LIMIT 1'); // Falla aquí, con un mensaje claro, si la base no está lista.
     iniciar_sesion_php($base, $https);
 
     if ($ruta === 'instalar') {
@@ -512,8 +412,8 @@ function atender(): void
         return;
     }
 
-    $correo = usuario_actual();
-    if ($correo === null) {
+    $usuario = usuario_actual();
+    if ($usuario === null) {
         if ($ruta === '' && $metodo === 'GET') {
             pagina_ingreso($base);
         } else {
@@ -533,8 +433,8 @@ function atender(): void
         responder_json(200, ['ok' => true]);
         return;
     }
-    if ($ruta === 'api/datos') {
-        atender_datos($metodo, $correo);
+    if (strpos($ruta, 'api/') === 0) {
+        atender_api(substr($ruta, 4), $metodo, $usuario);
         return;
     }
     if ($metodo !== 'GET') {
@@ -545,13 +445,30 @@ function atender(): void
     enviar_archivo($ruta === '' ? 'index.html' : $ruta);
 }
 
+/** El motivo, en JSON para el panel o en una página para quien abre la dirección. */
+function responder_error(int $codigo, string $mensaje): void
+{
+    if (strpos($_SERVER['REQUEST_URI'] ?? '', '/api/') !== false || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+        responder_json($codigo, ['error' => $mensaje]);
+        return;
+    }
+    http_response_code($codigo);
+    $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/') . '/';
+    pagina($base, 'Panel no disponible', '<h1>El panel no está disponible</h1><p class="error" role="alert">' . h($mensaje) . '</p>');
+}
+
 ini_set('display_errors', '0');
 try {
     atender();
+} catch (ErrorVisible $e) {
+    responder_error($e->getCode(), $e->getMessage());
 } catch (Throwable $e) {
     // El detalle va al registro de errores del hosting, no al visitante.
     error_log('Panel Halcón: ' . $e->getMessage());
     if (!headers_sent()) {
-        responder_json(500, ['error' => 'El panel no está disponible. Revise el registro de errores del hosting.']);
+        $falta = $e instanceof PDOException && in_array($e->errorInfo[1] ?? 0, [1146, 1054], true);
+        responder_error($falta ? 503 : 500, $falta
+            ? 'Faltan tablas en la base de datos. Importe base-de-datos.sql en phpMyAdmin.'
+            : 'El panel no está disponible. Revise el registro de errores del hosting.');
     }
 }

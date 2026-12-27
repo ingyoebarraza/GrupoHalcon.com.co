@@ -2,7 +2,6 @@ import type {
   CandidateRecord,
   EquipmentRecord,
   MaintenanceRecord,
-  OperationalAlert,
   OperationsDataset,
   PreoperationalRecord,
   TrainingRecord,
@@ -244,133 +243,6 @@ export function buildMaintenanceFromPreoperational(
   };
 }
 
-export function collectOperationalAlerts(
-  dataset: OperationsDataset,
-  todayIso = getLocalTodayIso()
-): OperationalAlert[] {
-  const alerts: OperationalAlert[] = [];
-
-  for (const eq of dataset.equipment) {
-    const soatEv = evaluateExpiry(eq.vigenciaSoat, todayIso, 30);
-    if (soatEv.state === 'vencido' || soatEv.state === 'proximo') {
-      alerts.push({
-        id: `soat-${eq.id}`,
-        sheet: 'flota',
-        severity: soatEv.state === 'vencido' ? 'vencido' : 'proximo',
-        category: 'SOAT',
-        entityRef: eq.idEquipo,
-        title: `${eq.idEquipo} · ${eq.tipoMaquinaria}`,
-        detail: `SOAT ${soatEv.label} (${eq.placaRunt})`,
-        date: extractIsoDate(eq.vigenciaSoat) || undefined,
-        daysRemaining: soatEv.daysRemaining ?? undefined,
-      });
-    }
-
-    const tecnoEv = evaluateExpiry(eq.vigenciaTecnomecanica, todayIso, 30);
-    if (tecnoEv.state === 'vencido' || tecnoEv.state === 'proximo') {
-      alerts.push({
-        id: `tecno-${eq.id}`,
-        sheet: 'flota',
-        severity: tecnoEv.state === 'vencido' ? 'vencido' : 'proximo',
-        category: 'Tecnomecánica',
-        entityRef: eq.idEquipo,
-        title: `${eq.idEquipo} · ${eq.tipoMaquinaria}`,
-        detail: `Tecnomecánica / Certificación ${tecnoEv.label}`,
-        date: extractIsoDate(eq.vigenciaTecnomecanica) || undefined,
-        daysRemaining: tecnoEv.daysRemaining ?? undefined,
-      });
-    }
-
-    const polizaEv = evaluateExpiry(eq.polizaTodoRiesgo, todayIso, 30);
-    if (polizaEv.state === 'vencido' || polizaEv.state === 'proximo') {
-      alerts.push({
-        id: `poliza-${eq.id}`,
-        sheet: 'flota',
-        severity: polizaEv.state === 'vencido' ? 'vencido' : 'proximo',
-        category: 'Póliza RCE',
-        entityRef: eq.idEquipo,
-        title: `${eq.idEquipo} · ${eq.tipoMaquinaria}`,
-        detail: `Póliza Todo Riesgo / RCE ${polizaEv.label}`,
-        date: extractIsoDate(eq.polizaTodoRiesgo) || undefined,
-        daysRemaining: polizaEv.daysRemaining ?? undefined,
-      });
-    }
-  }
-
-  for (const mnt of dataset.maintenance) {
-    if (mnt.proximaCalibracionGps) {
-      const gpsEv = evaluateExpiry(mnt.proximaCalibracionGps, todayIso, 30);
-      if (gpsEv.state === 'vencido' || gpsEv.state === 'proximo') {
-        alerts.push({
-          id: `gps-${mnt.id}`,
-          sheet: 'mantenimiento',
-          severity: gpsEv.state === 'vencido' ? 'vencido' : 'proximo',
-          category: 'Calibración GPS',
-          entityRef: mnt.idRegistro,
-          title: `${mnt.idEquipoPlaca} · ${mnt.proveedorTecnico || 'GPS'}`,
-          detail: `Próxima calibración GPS ${gpsEv.label}`,
-          date: extractIsoDate(mnt.proximaCalibracionGps) || undefined,
-          daysRemaining: gpsEv.daysRemaining ?? undefined,
-        });
-      }
-    }
-    if (mnt.estadoSenalGps === 'Sin Señal') {
-      alerts.push({
-        id: `gps-sig-${mnt.id}`,
-        sheet: 'mantenimiento',
-        severity: 'critico',
-        category: 'Señal GPS',
-        entityRef: mnt.idRegistro,
-        title: `${mnt.idEquipoPlaca} sin transmisión GPS`,
-        detail: `Dispositivo ${mnt.serialGps || 'sin serial'} · ${mnt.proveedorTecnico}`,
-      });
-    }
-  }
-
-  for (const cap of dataset.trainings) {
-    const capEv = evaluateExpiry(cap.fechaVencimiento, todayIso, 30);
-    if (
-      cap.asistencia !== 'Programado' &&
-      (capEv.state === 'vencido' || capEv.state === 'proximo')
-    ) {
-      alerts.push({
-        id: `cap-${cap.id}`,
-        sheet: 'capacitaciones',
-        severity: capEv.state === 'vencido' ? 'vencido' : 'proximo',
-        category: 'Capacitación',
-        entityRef: cap.idCapacitacion,
-        title: `${cap.nombreParticipante} · ${cap.temaCurso}`,
-        detail: `Certificado ${capEv.label}`,
-        date: extractIsoDate(cap.fechaVencimiento) || undefined,
-        daysRemaining: capEv.daysRemaining ?? undefined,
-      });
-    }
-  }
-
-  for (const pre of dataset.preoperationals) {
-    if (pre.estadoFinalEquipo === 'No Apto - Bloqueado' || pre.hallazgosCriticos === 'Sí - Crítico') {
-      alerts.push({
-        id: `pre-${pre.id}`,
-        sheet: 'preoperacionales',
-        severity: 'critico',
-        category: 'Preoperacional',
-        entityRef: pre.idEquipoCodigo,
-        title: `${pre.idEquipoCodigo} · Hallazgo crítico`,
-        detail: `${pre.fechaInspeccion} · ${pre.descripcionAnomalias || pre.estadoFinalEquipo}`,
-        date: pre.fechaInspeccion,
-      });
-    }
-  }
-
-  const orderWeight = { critico: 0, vencido: 1, proximo: 2 };
-  return alerts.sort((a, b) => {
-    if (orderWeight[a.severity] !== orderWeight[b.severity]) {
-      return orderWeight[a.severity] - orderWeight[b.severity];
-    }
-    return (a.daysRemaining ?? 999) - (b.daysRemaining ?? 999);
-  });
-}
-
 export interface DashboardSummary {
   totalEquipment: number;
   operativeEquipment: number;
@@ -389,13 +261,9 @@ export interface DashboardSummary {
   preoperationalsBlockedCount: number;
   preoperationalsPendingVoBoCount: number;
   fleetByType: Array<{ type: string; count: number; pct: number }>;
-  alerts: OperationalAlert[];
 }
 
-export function computeDashboardSummary(
-  dataset: OperationsDataset,
-  todayIso = getLocalTodayIso()
-): DashboardSummary {
+export function computeDashboardSummary(dataset: OperationsDataset): DashboardSummary {
   const totalEquipment = dataset.equipment.length;
   const operativeEquipment = dataset.equipment.filter(
     (e) => e.estadoOperativo === 'Operativo'
@@ -462,8 +330,6 @@ export function computeDashboardSummary(
     }))
     .sort((a, b) => b.count - a.count);
 
-  const alerts = collectOperationalAlerts(dataset, todayIso);
-
   return {
     totalEquipment,
     operativeEquipment,
@@ -482,6 +348,5 @@ export function computeDashboardSummary(
     preoperationalsBlockedCount,
     preoperationalsPendingVoBoCount,
     fleetByType,
-    alerts,
   };
 }

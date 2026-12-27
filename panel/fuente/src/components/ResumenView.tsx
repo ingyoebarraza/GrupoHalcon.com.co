@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type {
   AppSection,
+  OperationalAlert,
   OperationsDataset,
 } from '../types/operations';
 import {
@@ -20,6 +21,8 @@ import { StatusText } from './shared/UiPrimitives';
 
 interface ResumenViewProps {
   dataset: OperationsDataset;
+  alerts: OperationalAlert[];
+  canSee: (section: AppSection) => boolean;
   onNavigate: (section: AppSection) => void;
   onQuickNewPreop: () => void;
   onQuickNewMaintenance: () => void;
@@ -27,6 +30,8 @@ interface ResumenViewProps {
 
 export function ResumenView({
   dataset,
+  alerts,
+  canSee,
   onNavigate,
   onQuickNewPreop,
   onQuickNewMaintenance,
@@ -148,28 +153,32 @@ export function ResumenView({
                 Alertas y vencimientos prioritarios
               </h2>
               <p className="text-xs text-slate-500">
-                SOAT, tecnomecánica, pólizas RCE, calibración GPS, certificados y
-                bloqueos preoperacionales
+                SOAT, licencias, exámenes, mantenimientos, pagos y bloqueos
+                preoperacionales
               </p>
             </div>
-            <span className="font-mono text-xs font-semibold tabular-nums text-slate-700">
-              {summary.alerts.length} alertas
-            </span>
+            <button
+              type="button"
+              onClick={() => onNavigate('alertas')}
+              className="text-xs font-semibold text-amber-700 hover:text-amber-800 whitespace-nowrap"
+            >
+              Ver las {alerts.length}
+            </button>
           </div>
 
-          {summary.alerts.length === 0 ? (
+          {alerts.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
               <CheckCircle2 className="h-8 w-8 text-emerald-600" />
               <p className="mt-2 text-sm font-semibold text-slate-900">
                 Sin vencimientos ni hallazgos críticos
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Toda la flota, certificaciones y GPS se encuentran vigentes.
+                Nada de lo registrado vence pronto.
               </p>
             </div>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {summary.alerts.slice(0, 8).map((alert) => {
+              {alerts.slice(0, 8).map((alert) => {
                 const Icon =
                   alert.severity === 'critico'
                     ? ShieldAlert
@@ -294,7 +303,7 @@ export function ResumenView({
                   label: 'Hoja 5 · Inspecciones Preoperacionales',
                   meta: `${dataset.preoperationals.length} formatos · ${summary.preoperationalsPendingVoBoCount} sin Vo.Bo.`,
                 },
-              ].map((row) => (
+              ].filter((row) => canSee(row.id)).map((row) => (
                 <button
                   key={row.id}
                   type="button"

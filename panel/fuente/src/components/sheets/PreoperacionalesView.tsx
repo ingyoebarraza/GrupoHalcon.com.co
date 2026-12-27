@@ -41,6 +41,8 @@ interface PreoperacionalesViewProps {
   onCreateMaintenanceOrder: (inspection: PreoperationalRecord) => void;
   onExportCsv: () => void;
   openCreateSignal?: number;
+  /** El operador registra inspecciones, pero no las aprueba ni las borra. */
+  onlyCreate?: boolean;
 }
 
 function nowTimeString(): string {
@@ -103,6 +105,7 @@ export function PreoperacionalesView({
   onCreateMaintenanceOrder,
   onExportCsv,
   openCreateSignal,
+  onlyCreate = false,
 }: PreoperacionalesViewProps) {
   const [search, setSearch] = useState('');
   const [stateFilter, setStateFilter] = useState<'Todos' | FinalEquipmentState>('Todos');
@@ -449,7 +452,7 @@ export function PreoperacionalesView({
                         </td>
                       )}
                       <td className="px-3 py-3 whitespace-nowrap">
-                        {needsVoBo ? (
+                        {needsVoBo && !onlyCreate ? (
                           <button
                             type="button"
                             onClick={() => onApproveVoBo(p.id)}
@@ -472,10 +475,12 @@ export function PreoperacionalesView({
                           >
                             <Eye className="h-4 w-4" />
                           </button>
-                          <ConfirmDeleteButton
-                            itemName={`inspección ${p.idEquipoCodigo}`}
-                            onConfirm={() => onDelete(p.id)}
-                          />
+                          {!onlyCreate && (
+                            <ConfirmDeleteButton
+                              itemName={`inspección ${p.idEquipoCodigo}`}
+                              onConfirm={() => onDelete(p.id)}
+                            />
+                          )}
                         </div>
                       </td>
                     </tr>

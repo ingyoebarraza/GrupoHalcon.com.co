@@ -1,25 +1,52 @@
 import React, { useState } from 'react';
 import {
+  Banknote,
+  Bell,
+  BookOpen,
+  CalendarClock,
+  ChartColumn,
+  CircleDollarSign,
   ClipboardCheck,
-  Download,
   Database,
+  Download,
+  FileText,
   GraduationCap,
+  Handshake,
+  HardHat,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
+  Package,
+  ShoppingBag,
   Truck,
+  UserCheck,
+  UserCog,
   Users,
   Wrench,
   X,
 } from 'lucide-react';
 import type { AppSection } from '../types/operations';
+import type { ServerState } from '../utils/server';
 import type { SaveStatus } from '../utils/useServerDataset';
 import { HalconLogo } from './shared/UiPrimitives';
+
+const ICONOS: Record<string, typeof LayoutDashboard> = {
+  ficha: FileText,
+  calendario: CalendarClock,
+  empleado: HardHat,
+  control: UserCheck,
+  nomina: Banknote,
+  ventas: CircleDollarSign,
+  compras: ShoppingBag,
+  productos: Package,
+  contabilidad: BookOpen,
+  alianzas: Handshake,
+};
 
 interface NavItem {
   id: AppSection;
   label: string;
-  shortLabel: string;
   icon: typeof LayoutDashboard;
   count?: number;
 }
@@ -27,114 +54,84 @@ interface NavItem {
 interface AppShellProps {
   activeSection: AppSection;
   onSelectSection: (section: AppSection) => void;
-  userEmail: string;
+  session: ServerState;
   saveStatus: SaveStatus;
   onLogout: () => void;
-  onExportXlsx: () => void;
-  counts: Record<
-    'flota' | 'mantenimiento' | 'capacitaciones' | 'candidatos' | 'preoperacionales',
-    number
-  >;
+  onExportXlsx?: () => void;
   alertCount: number;
   children: React.ReactNode;
 }
 
-const SECTION_TITLES: Record<AppSection, { breadcrumb: string; title: string }> = {
-  resumen: {
-    breadcrumb: 'Panel / Resumen Ejecutivo',
-    title: 'Resumen Operativo',
-  },
-  flota: {
-    breadcrumb: 'Panel / Hoja 1',
-    title: 'Flota y Maquinaria',
-  },
-  mantenimiento: {
-    breadcrumb: 'Panel / Hoja 2',
-    title: 'Mantenimiento y Calibración GPS',
-  },
-  capacitaciones: {
-    breadcrumb: 'Panel / Hoja 3',
-    title: 'Control de Capacitaciones',
-  },
-  candidatos: {
-    breadcrumb: 'Panel / Hoja 4',
-    title: 'Candidatos y Contrataciones',
-  },
-  preoperacionales: {
-    breadcrumb: 'Panel / Hoja 5',
-    title: 'Inspecciones Preoperacionales',
-  },
-  integracion: {
-    breadcrumb: 'Panel / Respaldo',
-    title: 'Respaldo de Datos',
-  },
-};
+/** Menú de cada rol: solo lo que el servidor le permite ver. */
+function buildNav(session: ServerState, alertCount: number): Array<{ name: string; items: NavItem[] }> {
+  const fixed = (id: AppSection, label: string, icon: typeof LayoutDashboard, count?: number): NavItem[] =>
+    session.secciones.includes(id) ? [{ id, label, icon, count }] : [];
+  const modules = (group: string): NavItem[] =>
+    session.modulos
+      .filter((m) => m.grupo === group)
+      .map((m) => ({ id: `m:${m.clave}` as const, label: m.nombre, icon: ICONOS[m.icono] ?? FileText }));
+
+  return [
+    {
+      name: '',
+      items: [
+        ...fixed('resumen', 'Inicio', LayoutDashboard),
+        ...fixed('alertas', 'Alertas', Bell, alertCount),
+      ],
+    },
+    {
+      name: 'Equipos',
+      items: [
+        ...fixed('flota', 'Flota y maquinaria', Truck),
+        ...fixed('mantenimiento', 'Mantenimiento y GPS', Wrench),
+        ...fixed('preoperacionales', 'Checklist preoperacional', ClipboardCheck),
+        ...modules('Equipos'),
+      ],
+    },
+    {
+      name: 'Personas',
+      items: [
+        ...modules('Personas'),
+        ...fixed('capacitaciones', 'Capacitaciones', GraduationCap),
+        ...fixed('candidatos', 'Candidatos', Users),
+      ],
+    },
+    {
+      name: 'Administración',
+      items: [...modules('Administración'), ...fixed('reportes', 'Reportes', ChartColumn)],
+    },
+    {
+      name: 'Ajustes',
+      items: [
+        ...fixed('usuarios', 'Usuarios', UserCog),
+        ...fixed('integracion', 'Respaldo de datos', Database),
+        { id: 'clave' as const, label: 'Mi contraseña', icon: KeyRound },
+      ],
+    },
+  ].filter((g) => g.items.length > 0);
+}
 
 export function AppShell({
   activeSection,
   onSelectSection,
-  userEmail,
+  session,
   saveStatus,
   onLogout,
   onExportXlsx,
-  counts,
   alertCount,
   children,
 }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [emblemFailed, setEmblemFailed] = useState(false);
 
-  const navItems: NavItem[] = [
-    {
-      id: 'resumen',
-      label: 'Resumen',
-      shortLabel: 'Resumen',
-      icon: LayoutDashboard,
-      count: alertCount > 0 ? alertCount : undefined,
-    },
-    {
-      id: 'flota',
-      label: '1. Flota y Maquinaria',
-      shortLabel: 'Flota',
-      icon: Truck,
-      count: counts.flota,
-    },
-    {
-      id: 'mantenimiento',
-      label: '2. Mantenimiento y GPS',
-      shortLabel: 'Mantenimiento',
-      icon: Wrench,
-      count: counts.mantenimiento,
-    },
-    {
-      id: 'capacitaciones',
-      label: '3. Capacitaciones',
-      shortLabel: 'Capacitaciones',
-      icon: GraduationCap,
-      count: counts.capacitaciones,
-    },
-    {
-      id: 'candidatos',
-      label: '4. Candidatos y RRHH',
-      shortLabel: 'Candidatos',
-      icon: Users,
-      count: counts.candidatos,
-    },
-    {
-      id: 'preoperacionales',
-      label: '5. Preoperacionales',
-      shortLabel: 'Preoperacionales',
-      icon: ClipboardCheck,
-      count: counts.preoperacionales,
-    },
-  ];
+  const groups = buildNav(session, alertCount);
 
   const handleNav = (id: AppSection) => {
     onSelectSection(id);
     setMobileMenuOpen(false);
   };
 
-  const currentMeta = SECTION_TITLES[activeSection];
+  const currentLabel = groups.flatMap((g) => g.items).find((i) => i.id === activeSection)?.label;
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[#0f203d] text-slate-100">
@@ -162,62 +159,42 @@ export function AppShell({
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Hojas operativas">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = activeSection === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleNav(item.id)}
-              aria-current={active ? 'page' : undefined}
-              className={`flex w-full items-center justify-between gap-2 rounded-md px-3 py-2.5 text-left text-sm font-semibold transition-colors whitespace-nowrap ${
-                active
-                  ? 'bg-[#c1963c] text-[#0f203d]'
-                  : 'text-slate-200 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{item.label}</span>
-              </span>
-              {typeof item.count === 'number' && (
-                <span
-                  className={`font-mono text-[11px] font-semibold tabular-nums ${
-                    active ? 'text-[#0f203d]/80' : 'text-slate-400'
+      <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Módulos del panel">
+        {groups.map((group) => (
+          <div key={group.name} className="mb-3">
+            {group.name && <p className="px-3 pb-1 pt-2 text-xs font-semibold text-slate-400">{group.name}</p>}
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const active = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNav(item.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors ${
+                    active ? 'bg-[#c1963c] text-[#0f203d]' : 'text-slate-200 hover:bg-white/10 hover:text-white'
                   }`}
                 >
-                  {item.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-
-        <div className="my-4 border-t border-white/10" />
-
-        <button
-          type="button"
-          onClick={() => handleNav('integracion')}
-          aria-current={activeSection === 'integracion' ? 'page' : undefined}
-          className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-sm font-semibold transition-colors whitespace-nowrap ${
-            activeSection === 'integracion'
-              ? 'bg-[#c1963c] text-[#0f203d]'
-              : 'text-slate-200 hover:bg-white/10 hover:text-white'
-          }`}
-        >
-          <Database className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Respaldo de Datos</span>
-        </button>
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {!!item.count && (
+                    <span className="rounded-full bg-red-700 px-2 py-0.5 text-[11px] tabular-nums text-white">{item.count}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       <div className="border-t border-white/10 p-4">
         <div className="mb-3">
           <p className="text-[11px] font-medium text-slate-300">Sesión activa</p>
-          <p className="truncate font-mono text-xs text-white" title={userEmail}>
-            {userEmail}
+          <p className="truncate font-mono text-xs text-white" title={session.correo}>
+            {session.correo}
           </p>
+          <p className="text-[11px] text-slate-300">{session.roles[session.rol]}</p>
         </div>
         <button
           type="button"
@@ -266,7 +243,7 @@ export function AppShell({
             </button>
             <div className="min-w-0 truncate">
               <span className="hidden sm:inline text-xs font-medium text-slate-500">
-                {currentMeta.breadcrumb}
+                Panel / {currentLabel}
               </span>
               <span className="sm:hidden font-display text-xl font-bold text-[#0f203d]">
                 Grupo Halcón
@@ -278,6 +255,7 @@ export function AppShell({
             <span role="status" className="text-xs text-slate-600">
               {{ guardado: 'Guardado', guardando: 'Guardando...', error: 'Sin guardar' }[saveStatus]}
             </span>
+            {onExportXlsx && (
             <button
               type="button"
               onClick={onExportXlsx}
@@ -287,6 +265,7 @@ export function AppShell({
               <span className="hidden sm:inline">Exportar Excel (.xlsx)</span>
               <span className="sm:hidden">Excel</span>
             </button>
+            )}
           </div>
         </header>
 
