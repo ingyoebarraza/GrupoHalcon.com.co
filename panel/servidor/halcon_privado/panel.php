@@ -376,7 +376,7 @@ function atender(): void
 
     $raizWeb = realpath($_SERVER['DOCUMENT_ROOT'] ?? '');
     if ($raizWeb !== false && strpos(PRIVADO . '/', rtrim($raizWeb, '/') . '/') === 0) {
-        throw new RuntimeException('halcon_privado está dentro de la carpeta pública; muévala fuera de public_html');
+        throw new ErrorVisible('La carpeta halcon_privado está dentro de public_html. Por seguridad el panel no abre así: en el Administrador de archivos, muévala a la carpeta principal, al lado de public_html.', 503);
     }
     foreach ([DIR_DATOS, DIR_ARCHIVOS, DIR_SESIONES] as $dir) {
         if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) {

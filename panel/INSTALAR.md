@@ -28,7 +28,7 @@ Calcule unos 30 minutos. No comparta con nadie las contraseñas que cree aquí.
 2. Si existe `public_html/panel`, cámbiele el nombre a `panel-viejo`.
 3. Suba `grupohalcon-panel-gestion.zip` ahí, **no** dentro de `public_html`, y pulse **Extraer**. Reemplaza la portada y las
    páginas. Debe quedar `halcon_privado` al lado de `public_html`.
-4. Borre el ZIP.
+4. Borre el ZIP. Si quedó una carpeta `halcon_privado` *dentro* de `public_html`, bórrela: es de una instalación anterior.
 
 ## 5. Conectar el panel con la base
 1. Dentro de `halcon_privado`, copie `config.ejemplo.php` con el nombre `config.php`.
@@ -84,6 +84,7 @@ Cada semana, y antes de cualquier actualización:
 **Respaldo de datos**, dentro del panel, solo incluye las cinco hojas operativas.
 
 ## Si algo falla
+- **"La carpeta halcon_privado está dentro de public_html"**: muévala a la carpeta principal, al lado de `public_html`.
 - **"Falta el archivo config.php"**: repita el paso 5.
 - **"No se pudo conectar a la base de datos"**: revise los tres datos de `config.php` y los privilegios del paso 2.
 - **"Faltan tablas"**: repita el paso 3 con su base seleccionada.
